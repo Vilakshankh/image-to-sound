@@ -12,8 +12,8 @@ import { songDurationSeconds } from '../../lib/time'
 import { ImageViewer } from './ImageViewer'
 import { LayerSettings } from './LayerSettings'
 import { Timeline } from './Timeline'
-import { usePlayhead } from './usePlayhead'
 import { useRemapNotes } from './useRemapNotes'
+import { useStudio } from './useStudio'
 
 export function DawScreen() {
   const { id } = useParams()
@@ -56,7 +56,12 @@ export function DawScreen() {
     [current],
   )
   const duration = current ? songDurationSeconds(current.bars, current.bpm) : 0
-  const playhead = usePlayhead(duration, current?.bars ?? 16)
+  const studio = useStudio(
+    tracks,
+    current?.bpm ?? 96,
+    current?.bars ?? 16,
+    duration,
+  )
   const activeRole =
     selectedRole && current && isLayerFilled(current.layers[selectedRole])
       ? selectedRole
@@ -87,7 +92,7 @@ export function DawScreen() {
     void remapAll()
   }, [mapKey, remapAll])
 
-  const togglePlay = playhead.toggle
+  const togglePlay = studio.toggle
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.code !== 'Space') return
@@ -166,9 +171,9 @@ export function DawScreen() {
           effectEnabled={layer.effectEnabled}
           effectId={layer.effect}
           params={previewParams}
-          ratio={playhead.ratio}
-          bar={playhead.bar}
-          onSeekRatio={(ratio) => playhead.seek(ratio * duration)}
+          ratio={studio.ratio}
+          bar={studio.bar}
+          onSeekRatio={(ratio) => studio.seek(ratio * duration)}
           onEffectEnabled={(enabled) => {
             void store().setEffectEnabled(layer.role, enabled)
           }}
@@ -233,15 +238,16 @@ export function DawScreen() {
         tracks={tracks}
         selectedRole={activeRole}
         imageUrls={imageUrls}
-        playing={playhead.playing}
-        seconds={playhead.seconds}
+        playing={studio.playing}
+        seconds={studio.seconds}
         duration={duration}
-        ratio={playhead.ratio}
-        bar={playhead.bar}
+        ratio={studio.ratio}
+        bar={studio.bar}
         metronome={metronome}
-        onPlay={playhead.play}
-        onStop={playhead.stop}
-        onSeek={playhead.seek}
+        regenHint={studio.regenHint}
+        onPlay={studio.play}
+        onStop={studio.stop}
+        onSeek={studio.seek}
         onSelect={(role: Role) => store().selectRole(role)}
         onMute={(role, muted) => {
           void store().setMuted(role, muted)
@@ -252,7 +258,10 @@ export function DawScreen() {
         onBpm={(bpm) => {
           void store().setBpm(bpm)
         }}
-        onMetronome={setMetronome}
+        onMetronome={(on) => {
+          setMetronome(on)
+          studio.setMetronome(on)
+        }}
         onKey={(tonic, mode) => {
           void store().setKey({ tonic, mode })
         }}

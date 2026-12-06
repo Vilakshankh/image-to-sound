@@ -44,6 +44,7 @@ export function Timeline({
   ratio,
   bar,
   metronome,
+  regenHint,
   onPlay,
   onStop,
   onSeek,
@@ -64,6 +65,7 @@ export function Timeline({
   ratio: number
   bar: number
   metronome: boolean
+  regenHint?: boolean
   onPlay: () => void
   onStop: () => void
   onSeek: (seconds: number) => void
@@ -87,6 +89,7 @@ export function Timeline({
   return (
     <section
       aria-label="DAW"
+      data-transport={playing ? 'started' : 'stopped'}
       className="mx-3 mb-3 flex min-h-[280px] flex-1 flex-col overflow-hidden border border-line bg-surface"
     >
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-4 border-b border-line px-4 py-2">
@@ -117,6 +120,11 @@ export function Timeline({
             Bar {bar} of {project.bars} · {formatClock(seconds)} /{' '}
             {formatClock(duration)}
           </span>
+          {regenHint ? (
+            <span className="text-xs text-muted" aria-live="polite">
+              Notes update next bar
+            </span>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-1.5 text-[13px] text-muted">
