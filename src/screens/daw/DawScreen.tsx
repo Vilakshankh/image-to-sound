@@ -13,6 +13,7 @@ import { ImageViewer } from './ImageViewer'
 import { LayerSettings } from './LayerSettings'
 import { Timeline } from './Timeline'
 import { usePlayhead } from './usePlayhead'
+import { useRemapNotes } from './useRemapNotes'
 
 export function DawScreen() {
   const { id } = useParams()
@@ -23,10 +24,15 @@ export function DawScreen() {
   const selectedRole = useProjectStore((state) => state.selectedRole)
   const imageUrls = useProjectStore((state) => state.imageUrls)
   const [metronome, setMetronome] = useState(false)
+  const [draftParams, setDraftParams] = useState<{
+    role: Role
+    params: Record<string, number>
+  } | null>(null)
   const [titleDraft, setTitleDraft] = useState<{
     id: string
     name: string
   } | null>(null)
+  const { remapRole, remapAll } = useRemapNotes()
 
   useEffect(() => {
     if (!id) return
@@ -57,6 +63,29 @@ export function DawScreen() {
       : (tracks[0]?.role ?? null)
   const layer = activeRole && current ? current.layers[activeRole] : null
   const imageUrl = layer?.imageId ? imageUrls[layer.imageId] : undefined
+  const mapKey = current
+    ? [
+        current.id,
+        current.bars,
+        current.fit,
+        current.aspect,
+        current.key.tonic,
+        current.key.mode,
+        filledRoles(current)
+          .map((role) =>
+            [
+              current.layers[role].imageId,
+              current.layers[role].analysis ? '1' : '0',
+            ].join(),
+          )
+          .join('|'),
+      ].join(':')
+    : ''
+
+  useEffect(() => {
+    if (!mapKey) return
+    void remapAll()
+  }, [mapKey, remapAll])
 
   const togglePlay = playhead.toggle
   useEffect(() => {
@@ -93,6 +122,10 @@ export function DawScreen() {
     titleDraft && titleDraft.id === project.id
       ? titleDraft.name
       : project.name
+  const previewParams =
+    draftParams && draftParams.role === layer.role
+      ? draftParams.params
+      : layer.params
 
   return (
     <div className="flex min-h-dvh flex-col bg-page text-ink">
@@ -131,6 +164,8 @@ export function DawScreen() {
           imageUrl={imageUrl}
           fit={project.fit}
           effectEnabled={layer.effectEnabled}
+          effectId={layer.effect}
+          params={previewParams}
           ratio={playhead.ratio}
           bar={playhead.bar}
           onSeekRatio={(ratio) => playhead.seek(ratio * duration)}
@@ -141,20 +176,54 @@ export function DawScreen() {
         <LayerSettings
           layer={layer}
           imageUrl={imageUrl}
+          params={previewParams}
           onInstrument={(instrumentId) => {
-            void store().setInstrument(layer.role, instrumentId)
+            void store()
+              .setInstrument(layer.role, instrumentId)
+              .then(() => remapRole(layer.role))
           }}
           onEffect={(effectId) => {
-            void store().setEffect(layer.role, effectId)
+            void store()
+              .setEffect(layer.role, effectId)
+              .then(() => remapRole(layer.role))
           }}
-          onParam={(key, value) => {
-            void store().setParam(layer.role, key, value)
+          onParamPreview={(key, value) => {
+            const base =
+              draftParams?.role === layer.role
+                ? draftParams.params
+                : layer.params
+            setDraftParams({
+              role: layer.role,
+              params: { ...base, [key]: value },
+            })
+          }}
+          onParamCommit={(key, value) => {
+            const base =
+              draftParams?.role === layer.role
+                ? draftParams.params
+                : layer.params
+            setDraftParams({
+              role: layer.role,
+              params: { ...base, [key]: value },
+            })
+            void store()
+              .setParam(layer.role, key, value)
+              .then(() => {
+                setDraftParams(null)
+                return remapRole(layer.role)
+              })
           }}
           onReset={() => {
-            void store().resetToRecommended(layer.role)
+            setDraftParams(null)
+            void store()
+              .resetToRecommended(layer.role)
+              .then(() => remapRole(layer.role))
           }}
           onChangeRole={(to) => {
-            void store().changeRole(layer.role, to)
+            setDraftParams(null)
+            void store()
+              .changeRole(layer.role, to)
+              .then(() => remapAll())
           }}
         />
       </div>

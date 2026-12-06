@@ -25,7 +25,9 @@ export function LayerSettings({
   imageUrl,
   onInstrument,
   onEffect,
-  onParam,
+  params,
+  onParamPreview,
+  onParamCommit,
   onReset,
   onChangeRole,
 }: {
@@ -33,7 +35,9 @@ export function LayerSettings({
   imageUrl?: string
   onInstrument: (id: InstrumentId) => void
   onEffect: (id: EffectId) => void
-  onParam: (key: string, value: number) => void
+  params: Record<string, number>
+  onParamPreview: (key: string, value: number) => void
+  onParamCommit: (key: string, value: number) => void
   onReset: () => void
   onChangeRole: (to: Role) => void
 }) {
@@ -161,7 +165,7 @@ export function LayerSettings({
 
       <div className="flex flex-col gap-3 border-t border-line pt-3">
         {effectDef.sliders.map((slider) => {
-          const value = layer.params[slider.key] ?? slider.min
+          const value = params[slider.key] ?? slider.min
           return (
             <Slider.Root
               key={slider.key}
@@ -171,7 +175,10 @@ export function LayerSettings({
               max={slider.max}
               step={slider.step}
               onValueChange={(next) => {
-                onParam(slider.key, typeof next === 'number' ? next : next[0])
+                onParamPreview(slider.key, typeof next === 'number' ? next : next[0])
+              }}
+              onValueCommitted={(next) => {
+                onParamCommit(slider.key, typeof next === 'number' ? next : next[0])
               }}
             >
               <Slider.Label>{slider.label}</Slider.Label>

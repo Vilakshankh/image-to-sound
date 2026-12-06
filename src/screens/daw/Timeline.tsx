@@ -13,6 +13,7 @@ import {
   TONIC_NAMES,
 } from '../../mappings'
 import type { Layer, Mode, Project, Role, Tonic } from '../../types'
+import { ClipMarks } from './ClipMarks'
 import { Playhead } from './Playhead'
 
 const KEY_ITEMS = TONIC_NAMES.flatMap((name, tonic) =>
@@ -261,7 +262,7 @@ export function Timeline({
                   seekFromClick(event, duration, onSeek)
                 }}
               >
-                <div className="absolute inset-y-2.5 inset-x-0 border border-line bg-overlay/60" />
+                <ClipMarks notes={layer.notes} bars={project.bars} />
               </button>
             )
           })}

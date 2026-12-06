@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react'
 import { Button } from '../../components/ui/button'
-import { objectFitFor } from '../input/framing'
-import type { FitMode, Layer } from '../../types'
+import { bitmapFromUrl } from '../../engine/bitmap'
+import { renderPreview } from '../../engine/effects/preview'
+import type { EffectId, FitMode, Layer } from '../../types'
 import { ROLE_LABELS } from '../../mappings'
 import { Playhead } from './Playhead'
 
@@ -9,6 +11,8 @@ export function ImageViewer({
   imageUrl,
   fit,
   effectEnabled,
+  effectId,
+  params,
   ratio,
   bar,
   onSeekRatio,
@@ -18,11 +22,46 @@ export function ImageViewer({
   imageUrl?: string
   fit: FitMode
   effectEnabled: boolean
+  effectId: EffectId
+  params: Record<string, number>
   ratio: number
   bar: number
   onSeekRatio: (ratio: number) => void
   onEffectEnabled: (enabled: boolean) => void
 }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const frameRef = useRef(0)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !imageUrl || !layer.imageId) return
+    let cancelled = false
+    const draw = async () => {
+      const bitmap = await bitmapFromUrl(layer.imageId!, imageUrl)
+      if (cancelled || !canvasRef.current) return
+      renderPreview(
+        canvasRef.current,
+        bitmap,
+        fit,
+        effectEnabled ? { id: effectId, params } : null,
+      )
+    }
+    const schedule = () => {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = requestAnimationFrame(() => {
+        void draw()
+      })
+    }
+    schedule()
+    const observer = new ResizeObserver(schedule)
+    observer.observe(canvas)
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frameRef.current)
+      observer.disconnect()
+    }
+  }, [imageUrl, layer.imageId, fit, effectEnabled, effectId, params])
+
   return (
     <section
       aria-label="Image viewer"
@@ -66,11 +105,10 @@ export function ImageViewer({
         }}
       >
         {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt=""
-            className="h-full w-full"
-            style={{ objectFit: objectFitFor(fit) }}
+          <canvas
+            ref={canvasRef}
+            className="block h-full w-full"
+            aria-label="Layer image preview"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted">
