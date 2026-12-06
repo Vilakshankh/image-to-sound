@@ -58,7 +58,8 @@ export type ProjectStore = {
   imageUrls: Record<string, string>
   loadProjects: () => Promise<void>
   loadProject: (id: string) => Promise<Project | null>
-  createProject: () => Promise<Project>
+  createProject: (id?: string) => Promise<Project>
+  ensureProject: (id: string) => Promise<Project>
   setName: (name: string) => Promise<void>
   setBars: (bars: number) => Promise<void>
   setBpm: (bpm: number) => Promise<void>
@@ -244,8 +245,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       }
     },
 
-    createProject: async () => {
+    createProject: async (id) => {
       const project = createEmptyProject()
+      if (id) project.id = id
       await putProject(project)
       const projects = upsertProject(get().projects, project)
       set({
@@ -256,6 +258,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         error: null,
       })
       return project
+    },
+
+    ensureProject: async (id) => {
+      const existing = await getProject(id)
+      if (existing) {
+        const loaded = await get().loadProject(id)
+        if (loaded) return loaded
+      }
+      return get().createProject(id)
     },
 
     setName: async (name) => {
