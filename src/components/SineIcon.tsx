@@ -6,16 +6,16 @@ export function SineIcon({
 }: ComponentProps<'svg'>) {
   return (
     <svg
-      width="56"
-      height="28"
+      width="64"
+      height="32"
       viewBox="2 6 24 16"
+      fill="none"
       aria-hidden="true"
       className={className}
       {...props}
     >
       <path
         d="M4 14 C5.75 8, 7.25 8, 9 14 S12.25 20, 14 14 S17.25 8, 19 14 S22.25 20, 24 14"
-        fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"

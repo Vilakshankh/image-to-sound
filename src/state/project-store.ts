@@ -11,6 +11,8 @@
  *   await useProjectStore.getState().loadProject(id)
  */
 import { create } from 'zustand'
+import { analyzeImage } from '../engine/analysis/client'
+import { suggestKey } from '../engine/analysis/fit'
 import {
   deleteOrphanImages,
   getImage,
@@ -24,6 +26,7 @@ import {
   createEmptyLayer,
   createEmptyProject,
   DEFAULT_INSTRUMENT,
+  DEFAULT_KEY,
   DEFAULT_NAME,
   EFFECTS,
   instrumentById,
@@ -85,6 +88,9 @@ export type ProjectStore = {
     analysis: ImageAnalysis | null,
   ) => Promise<void>
   setLayerNotes: (role: Role, notes: NoteEvent[]) => Promise<void>
+  analyzeLayer: (role: Role) => Promise<void>
+  analyzeMissing: () => Promise<void>
+  applyKeySuggestion: () => Promise<void>
   changeRole: (
     from: Role,
     to: Role,
@@ -132,6 +138,12 @@ function upsertProject(projects: Project[], project: Project): Project[] {
 function allKnownProjects(projects: Project[], current: Project | null): Project[] {
   if (!current) return projects
   return upsertProject(projects, current)
+}
+
+function analysesOf(project: Project): ImageAnalysis[] {
+  return ROLES.map((role) => project.layers[role].analysis).filter(
+    (analysis): analysis is ImageAnalysis => analysis !== null,
+  )
 }
 
 function collectImageIds(projects: Project[]): string[] {
@@ -339,6 +351,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       if (next && get().selectedRole === null) {
         set({ selectedRole: role })
       }
+      await get().analyzeLayer(role)
     },
 
     removeLayerImage: async (role, options) => {
@@ -355,6 +368,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       }
       if (next && get().selectedRole === role) {
         set({ selectedRole: firstFilled(next) })
+      }
+      if (next) {
+        await commit((project) => {
+          project.keySuggested = suggestKey(analysesOf(project))
+        })
       }
       return true
     },
@@ -422,6 +440,51 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       })
     },
 
+    analyzeLayer: async (role) => {
+      const project = get().current
+      if (!project) return
+      const imageId = project.layers[role].imageId
+      if (!imageId) return
+      const blob = await getImage(imageId)
+      if (!blob) return
+      try {
+        const analysis = await analyzeImage(role, blob)
+        const latest = get().current
+        if (!latest || latest.layers[role].imageId !== imageId) return
+        await commit((next) => {
+          next.layers[role].analysis = analysis
+          next.keySuggested = suggestKey(analysesOf(next))
+        })
+      } catch (error) {
+        set({
+          error: error instanceof Error ? error.message : 'Image analysis failed',
+        })
+      }
+    },
+
+    analyzeMissing: async () => {
+      const project = get().current
+      if (!project) return
+      for (const role of ROLES) {
+        const layer = project.layers[role]
+        if (layer.imageId && !layer.analysis) {
+          await get().analyzeLayer(role)
+        }
+      }
+    },
+
+    applyKeySuggestion: async () => {
+      const project = get().current
+      if (!project) return
+      const stillDefault =
+        project.key.tonic === DEFAULT_KEY.tonic &&
+        project.key.mode === DEFAULT_KEY.mode
+      if (!stillDefault) return
+      await commit((next) => {
+        next.key = { ...next.keySuggested }
+      })
+    },
+
     changeRole: async (from, to, _options) => {
       if (from === to) return { ok: true }
       const current = get().current
@@ -450,6 +513,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       if (!destFilled && get().selectedRole === from) {
         set({ selectedRole: to })
       }
+      await get().analyzeLayer(to)
+      if (destFilled) await get().analyzeLayer(from)
       return { ok: true }
     },
 

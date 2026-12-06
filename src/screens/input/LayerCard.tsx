@@ -38,10 +38,12 @@ export function LayerCard({
   const [dragging, setDragging] = useState(false)
   const roleLabel = ROLE_LABELS[layer.role]
   const hint = emptyStateHint(layer.role)
-  const fitNote = filled ? (layer.analysis?.fitLabel ?? 'Fit pending') : hint
+  const fitNote = filled
+    ? (layer.analysis?.fitLabel ?? 'Analyzing…')
+    : hint
   const fitWhy = filled
     ? (layer.analysis?.fitWhy ??
-      'Image analysis will explain this fit in a later step. The picture still spans the whole song, left to right.')
+      'Reading contrast, edges, and repetition in this image.')
     : recommendedWhy(DEFAULT_INSTRUMENT[layer.role])
 
   function takeFile(file: File | undefined) {

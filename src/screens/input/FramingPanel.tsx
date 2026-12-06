@@ -68,7 +68,8 @@ export function FramingPanel({
               key={option.id}
               type="button"
               variant={aspect === option.id ? 'solid' : 'outline'}
-              className="h-10 px-3"
+              size="lg"
+              className="px-3"
               aria-pressed={aspect === option.id}
               onClick={() => onAspect(option.id)}
             >

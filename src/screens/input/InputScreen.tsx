@@ -24,7 +24,10 @@ export function InputScreen() {
 
   useEffect(() => {
     if (!id) return
-    void useProjectStore.getState().ensureProject(id)
+    void (async () => {
+      await useProjectStore.getState().ensureProject(id)
+      await useProjectStore.getState().analyzeMissing()
+    })()
   }, [id])
 
   const filled = current ? filledCount(current) : 0
@@ -65,8 +68,11 @@ export function InputScreen() {
   const startStudio = () => {
     const first = filledRoles(project)[0]
     if (!first) return
-    useProjectStore.getState().selectRole(first)
-    navigate(`/projects/${project.id}`)
+    const store = useProjectStore.getState()
+    store.selectRole(first)
+    void store.applyKeySuggestion().then(() => {
+      navigate(`/projects/${project.id}`)
+    })
   }
 
   const assignImage = (role: Role, file: File) => {
@@ -91,7 +97,8 @@ export function InputScreen() {
               <span className="text-[13px] text-muted">All layers filled</span>
             )}
             <Button
-              className="h-10 px-5 font-medium"
+              size="lg"
+              className="font-medium"
               disabled={filled < 1}
               onClick={startStudio}
             >
