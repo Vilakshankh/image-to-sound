@@ -8,6 +8,7 @@ import {
   isLayerFilled,
   type Role,
 } from '../../types'
+import { exportMix } from '../../engine/audio/export-mix'
 import { songDurationSeconds } from '../../lib/time'
 import { ImageViewer } from './ImageViewer'
 import { LayerSettings } from './LayerSettings'
@@ -32,6 +33,7 @@ export function DawScreen() {
     id: string
     name: string
   } | null>(null)
+  const [exporting, setExporting] = useState(false)
   const { remapRole, remapAll } = useRemapNotes()
 
   useEffect(() => {
@@ -158,8 +160,39 @@ export function DawScreen() {
             }}
           />
         </div>
-        <Button variant="outline" type="button">
-          Export
+        <Button
+          variant="outline"
+          type="button"
+          disabled={exporting || tracks.length === 0}
+          aria-busy={exporting}
+          data-export={exporting ? 'busy' : 'idle'}
+          onClick={() => {
+            void (async () => {
+              if (exporting) return
+              setExporting(true)
+              studio.stop()
+              try {
+                await exportMix({
+                  name: project.name,
+                  bpm: project.bpm,
+                  bars: project.bars,
+                  layers: tracks.map((layer) => ({
+                    role: layer.role,
+                    instrument: layer.instrument,
+                    notes: layer.notes,
+                    muted: layer.muted,
+                    soloed: layer.soloed,
+                  })),
+                })
+              } catch (error) {
+                console.error('export failed', error)
+              } finally {
+                setExporting(false)
+              }
+            })()
+          }}
+        >
+          {exporting ? 'Exporting…' : 'Export'}
         </Button>
       </header>
 

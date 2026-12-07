@@ -1,3 +1,4 @@
+import { motion } from 'motion/react'
 import { useState } from 'react'
 import { SineIcon } from '../../components/SineIcon'
 import { WhyBubble } from '../../components/WhyBubble'
@@ -89,12 +90,18 @@ export function LayerCard({
           </Button>
         </div>
       ) : (
-        <label
+        <motion.label
           className={cn(
             'relative mx-3.5 mt-2.5 flex cursor-pointer flex-col items-center justify-center gap-1.5 border-2 border-dashed border-gray-500 text-muted',
             dragging && 'border-ink bg-raised text-ink',
           )}
           style={{ aspectRatio: String(aspectRatio) }}
+          animate={dragging ? { scale: [1, 1.02, 1] } : { scale: 1 }}
+          transition={
+            dragging
+              ? { duration: 0.85, repeat: Infinity, ease: 'easeInOut' }
+              : { duration: 0.18 }
+          }
           onDragEnter={(event) => {
             event.preventDefault()
             setDragging(true)
@@ -111,6 +118,14 @@ export function LayerCard({
             takeFile(event.dataTransfer.files[0])
           }}
         >
+          {dragging ? (
+            <motion.span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 border-2 border-ink"
+              animate={{ opacity: [0.3, 1, 0.3] }}
+              transition={{ duration: 0.85, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          ) : null}
           <input
             type="file"
             accept="image/*"
@@ -125,7 +140,7 @@ export function LayerCard({
           <span className="text-sm font-medium text-ink">
             Drop an image or browse
           </span>
-        </label>
+        </motion.label>
       )}
       <div className="mx-3.5 mt-1.5 flex justify-between text-[11px] text-muted">
         <span>{startLabel} start</span>

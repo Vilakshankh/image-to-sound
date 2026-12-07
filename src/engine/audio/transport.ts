@@ -47,7 +47,7 @@ function notesKey(notes: NoteEvent[]): string {
 }
 
 function beatsToTime(beats: number): string {
-  const sixteenths = beats * 4
+  const sixteenths = Math.max(0, beats) * 4
   const bars = Math.floor(sixteenths / 16)
   const rest = sixteenths - bars * 16
   const quarter = Math.floor(rest / 4)
@@ -117,7 +117,7 @@ export function createStudio(options?: {
       note,
     }))
     const part = new Tone.Part((time, value: { note: NoteEvent }) => {
-      voice.trigger(time, value.note)
+      voice.trigger(Math.max(0, time), value.note)
     }, events)
     part.start(0)
     return part
@@ -161,7 +161,12 @@ export function createStudio(options?: {
       const ticks = transport.getTicksAtTime(time)
       const beat = Math.round(ticks / transport.PPQ)
       const accent = beat % 4 === 0
-      metro.triggerAttackRelease(accent ? 'C4' : 'C3', '32n', time, accent ? 0.9 : 0.35)
+      metro.triggerAttackRelease(
+        accent ? 'C4' : 'C3',
+        '32n',
+        Math.max(0, time),
+        accent ? 0.9 : 0.35,
+      )
     }, '4n', 0)
   }
 
@@ -209,11 +214,13 @@ export function createStudio(options?: {
     transport.bpm.value = bpm
     scheduleEnd()
     if (isStarted()) return
+    const when = Math.max(0, Tone.now())
+    heldSeconds = Math.max(0, heldSeconds)
     if (transport.state === 'paused') {
-      transport.start()
+      transport.start(when)
       return
     }
-    transport.start(undefined, heldSeconds)
+    transport.start(when, heldSeconds)
   }
 
   function pause() {
@@ -224,7 +231,7 @@ export function createStudio(options?: {
 
   function stop() {
     heldSeconds = 0
-    transport.stop()
+    transport.stop(Math.max(0, Tone.now()))
     transport.seconds = 0
     if (endEvent != null) {
       transport.clear(endEvent)

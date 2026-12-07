@@ -14,8 +14,15 @@ function frequency(note: NoteEvent): number {
   return Tone.Frequency(note.midi, 'midi').toFrequency()
 }
 
+function at(time: number): number {
+  return Math.max(0, Number.isFinite(time) ? time : 0)
+}
+
 function duration(note: NoteEvent): number {
-  return Tone.Time(`${Math.max(0.05, note.durationBeats)} * 4n`).toSeconds()
+  return Math.max(
+    0.02,
+    Tone.Time(`${Math.max(0.05, note.durationBeats)} * 4n`).toSeconds(),
+  )
 }
 
 export function createInstrument(
@@ -59,7 +66,7 @@ function polyPiano(output: Tone.ToneAudioNode, chords: boolean): InstrumentVoice
   synth.connect(output)
   return {
     trigger(time, note) {
-      synth.triggerAttackRelease(frequency(note), duration(note), time, velocity(note))
+      synth.triggerAttackRelease(frequency(note), duration(note), at(time), velocity(note))
     },
     dispose() {
       synth.dispose()
@@ -77,7 +84,7 @@ function violin(output: Tone.ToneAudioNode): InstrumentVoice {
   synth.connect(output)
   return {
     trigger(time, note) {
-      synth.triggerAttackRelease(frequency(note), duration(note), time, velocity(note))
+      synth.triggerAttackRelease(frequency(note), duration(note), at(time), velocity(note))
     },
     dispose() {
       synth.dispose()
@@ -93,7 +100,7 @@ function arp(output: Tone.ToneAudioNode): InstrumentVoice {
   synth.connect(output)
   return {
     trigger(time, note) {
-      synth.triggerAttackRelease(frequency(note), duration(note), time, velocity(note) * 0.9)
+      synth.triggerAttackRelease(frequency(note), duration(note), at(time), velocity(note) * 0.9)
     },
     dispose() {
       synth.dispose()
@@ -120,7 +127,7 @@ function pad(output: Tone.ToneAudioNode, strings: boolean): InstrumentVoice {
   verb.connect(output)
   return {
     trigger(time, note) {
-      synth.triggerAttackRelease(frequency(note), duration(note), time, velocity(note) * 0.7)
+      synth.triggerAttackRelease(frequency(note), duration(note), at(time), velocity(note) * 0.7)
     },
     dispose() {
       synth.dispose()
@@ -145,7 +152,7 @@ function bass(output: Tone.ToneAudioNode, upright: boolean): InstrumentVoice {
   synth.connect(output)
   return {
     trigger(time, note) {
-      synth.triggerAttackRelease(frequency(note), duration(note), time, velocity(note))
+      synth.triggerAttackRelease(frequency(note), duration(note), at(time), velocity(note))
     },
     dispose() {
       synth.dispose()
@@ -180,26 +187,27 @@ function drums(
   filter.connect(output)
   return {
     trigger(time, note) {
+      const when = at(time)
       const v = velocity(note)
       if (kind === 'hi-hats') {
         hat.envelope.decay = note.midi >= 46 ? 0.28 : 0.07
-        hat.triggerAttackRelease(note.midi >= 46 ? 'G5' : 'C6', '32n', time, v)
+        hat.triggerAttackRelease(note.midi >= 46 ? 'G5' : 'C6', '32n', when, v)
         return
       }
       if (note.midi <= 36) {
-        kick.triggerAttackRelease('C1', '8n', time, v)
+        kick.triggerAttackRelease('C1', '8n', when, v)
         return
       }
       if (note.midi <= 38 || note.midi === 37) {
         if (kind === 'percussion') {
-          hat.triggerAttackRelease('E5', '16n', time, v * 0.7)
+          hat.triggerAttackRelease('E5', '16n', when, v * 0.7)
         } else {
-          snare.triggerAttackRelease('16n', time, v)
+          snare.triggerAttackRelease('16n', when, v)
         }
         return
       }
       hat.envelope.decay = note.midi >= 46 ? 0.22 : 0.06
-      hat.triggerAttackRelease(note.midi === 70 ? 'A5' : 'C6', '32n', time, v)
+      hat.triggerAttackRelease(note.midi === 70 ? 'A5' : 'C6', '32n', when, v)
     },
     dispose() {
       kick.dispose()
@@ -220,8 +228,9 @@ function shimmer(output: Tone.ToneAudioNode): InstrumentVoice {
   filter.connect(output)
   return {
     trigger(time, note) {
-      filter.frequency.setValueAtTime(1200 + (note.midi - 36) * 40, time)
-      synth.triggerAttackRelease(duration(note), time, velocity(note) * 0.45)
+      const when = at(time)
+      filter.frequency.setValueAtTime(1200 + (note.midi - 36) * 40, when)
+      synth.triggerAttackRelease(duration(note), when, velocity(note) * 0.45)
     },
     dispose() {
       synth.dispose()
