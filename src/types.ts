@@ -49,6 +49,8 @@ export interface Project {
   layers: Record<Role, Layer>
 }
 
+export const DEFAULT_LAYER_VOLUME = 1
+
 export interface Layer {
   role: Role
   imageId: string | null
@@ -60,6 +62,7 @@ export interface Layer {
   params: Record<string, number>
   muted: boolean
   soloed: boolean
+  volume: number
   analysis: ImageAnalysis | null
   notes: NoteEvent[]
 }
@@ -84,6 +87,29 @@ export interface ImageAnalysis {
   fitScore: number
   fitLabel: string
   fitWhy: string
+}
+
+export function clampLayerVolume(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_LAYER_VOLUME
+  return Math.min(1, Math.max(0, value))
+}
+
+export function layerVolume(layer: { volume?: number | null }): number {
+  return typeof layer.volume === 'number'
+    ? clampLayerVolume(layer.volume)
+    : DEFAULT_LAYER_VOLUME
+}
+
+export function normalizeLayer(layer: Layer): Layer {
+  return { ...layer, volume: layerVolume(layer) }
+}
+
+export function normalizeProject(project: Project): Project {
+  const layers = { ...project.layers }
+  for (const role of Object.keys(layers) as Role[]) {
+    layers[role] = normalizeLayer(layers[role])
+  }
+  return { ...project, layers }
 }
 
 export function isLayerFilled(layer: Layer): boolean {

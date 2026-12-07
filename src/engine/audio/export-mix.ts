@@ -1,5 +1,6 @@
 import * as Tone from 'tone'
 import { songDurationSeconds } from '../../lib/time'
+import { clampLayerVolume } from '../../types'
 import { createInstrument } from './instruments'
 import type { LayerAudio } from './transport'
 
@@ -89,7 +90,9 @@ export async function exportMix(options: {
       if (layer.notes.length === 0) continue
       const volume = new Tone.Volume(-4)
       volume.connect(limiter)
-      const voice = createInstrument(layer.instrument, volume)
+      const gain = new Tone.Gain(clampLayerVolume(layer.volume))
+      gain.connect(volume)
+      const voice = createInstrument(layer.instrument, gain)
       for (const note of layer.notes) {
         const when = Math.max(0, (note.beats * 60) / bpm)
         voice.trigger(when, note)

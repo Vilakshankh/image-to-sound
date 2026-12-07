@@ -1,6 +1,11 @@
 import * as Tone from 'tone'
 import { songDurationSeconds } from '../../lib/time'
-import type { InstrumentId, NoteEvent, Role } from '../../types'
+import {
+  clampLayerVolume,
+  type InstrumentId,
+  type NoteEvent,
+  type Role,
+} from '../../types'
 import { createInstrument, type InstrumentVoice } from './instruments'
 
 export type LayerAudio = {
@@ -9,12 +14,14 @@ export type LayerAudio = {
   notes: NoteEvent[]
   muted: boolean
   soloed: boolean
+  volume: number
 }
 
 type Channel = {
   role: Role
   instrument: InstrumentId
   notesKey: string
+  gain: Tone.Gain
   volume: Tone.Volume
   voice: InstrumentVoice
   part: Tone.Part
@@ -107,8 +114,9 @@ export function createStudio(options?: {
     return heldSeconds
   }
 
-  function applyMute(channel: Channel, muted: boolean, soloed: boolean, anySolo: boolean) {
-    channel.volume.mute = muted || (anySolo && !soloed)
+  function applyMix(channel: Channel, layer: LayerAudio, anySolo: boolean) {
+    channel.volume.mute = layer.muted || (anySolo && !layer.soloed)
+    channel.gain.gain.value = clampLayerVolume(layer.volume)
   }
 
   function makePart(voice: InstrumentVoice, notes: NoteEvent[]): Tone.Part {
@@ -128,7 +136,7 @@ export function createStudio(options?: {
     channel.part.dispose()
     if (channel.instrument !== instrument) {
       channel.voice.dispose()
-      channel.voice = createInstrument(instrument, channel.volume)
+      channel.voice = createInstrument(instrument, channel.gain)
       channel.instrument = instrument
     }
     channel.part = makePart(channel.voice, notes)
@@ -175,11 +183,14 @@ export function createStudio(options?: {
     if (existing) return existing
     const volume = new Tone.Volume(-4)
     volume.connect(limiter)
-    const voice = createInstrument(instrument, volume)
+    const gain = new Tone.Gain(1)
+    gain.connect(volume)
+    const voice = createInstrument(instrument, gain)
     const channel: Channel = {
       role,
       instrument,
       notesKey: notesKey(notes),
+      gain,
       volume,
       voice,
       part: makePart(voice, notes),
@@ -279,6 +290,7 @@ export function createStudio(options?: {
       cancelPending(channel)
       channel.part.dispose()
       channel.voice.dispose()
+      channel.gain.dispose()
       channel.volume.dispose()
       channels.delete(role)
     }
@@ -286,7 +298,7 @@ export function createStudio(options?: {
     let pendingRegen = false
     for (const layer of layers) {
       const channel = getOrCreate(layer.role, layer.instrument, layer.notes)
-      applyMute(channel, layer.muted, layer.soloed, anySolo)
+      applyMix(channel, layer, anySolo)
       const key = notesKey(layer.notes)
       const same =
         channel.instrument === layer.instrument &&
@@ -332,6 +344,7 @@ export function createStudio(options?: {
       cancelPending(channel)
       channel.part.dispose()
       channel.voice.dispose()
+      channel.gain.dispose()
       channel.volume.dispose()
     }
     channels.clear()

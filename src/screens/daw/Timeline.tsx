@@ -1,5 +1,6 @@
 import { Button } from '../../components/ui/button'
 import { Select } from '../../components/ui/select'
+import { Slider } from '../../components/ui/slider'
 import { Switch } from '../../components/ui/switch'
 import { Toggle } from '../../components/ui/toggle'
 import { WhyBubble } from '../../components/WhyBubble'
@@ -12,7 +13,14 @@ import {
   ROLE_LABELS,
   TONIC_NAMES,
 } from '../../mappings'
-import type { Layer, Mode, Project, Role, Tonic } from '../../types'
+import {
+  layerVolume,
+  type Layer,
+  type Mode,
+  type Project,
+  type Role,
+  type Tonic,
+} from '../../types'
 import { ClipMarks } from './ClipMarks'
 import { Playhead } from './Playhead'
 
@@ -22,6 +30,10 @@ const KEY_ITEMS = TONIC_NAMES.flatMap((name, tonic) =>
     label: `${name} ${mode}`,
   })),
 )
+
+function sliderNumber(next: number | readonly number[]): number {
+  return typeof next === 'number' ? next : (next[0] ?? 0)
+}
 
 function seekFromClick(
   event: { currentTarget: HTMLElement; clientX: number },
@@ -51,6 +63,8 @@ export function Timeline({
   onSelect,
   onMute,
   onSolo,
+  onVolume,
+  onVolumeCommit,
   onBpm,
   onMetronome,
   onKey,
@@ -72,6 +86,8 @@ export function Timeline({
   onSelect: (role: Role) => void
   onMute: (role: Role, muted: boolean) => void
   onSolo: (role: Role, soloed: boolean) => void
+  onVolume: (role: Role, volume: number) => void
+  onVolumeCommit: (role: Role, volume: number) => void
   onBpm: (bpm: number) => void
   onMetronome: (on: boolean) => void
   onKey: (tonic: Tonic, mode: Mode) => void
@@ -186,7 +202,7 @@ export function Timeline({
       </div>
 
       <div className="flex min-h-0 flex-1">
-        <div className="w-[250px] shrink-0 border-r border-line">
+        <div className="w-[310px] shrink-0 border-r border-line">
           <div className="h-[26px] border-b border-line px-3 py-1 text-xs text-muted">
             Layers
           </div>
@@ -221,6 +237,30 @@ export function Timeline({
                     </span>
                   </span>
                 </button>
+                <Slider.Root
+                  className="w-[72px]"
+                  aria-label="Volume"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={layerVolume(layer)}
+                  onValueChange={(next) => {
+                    onVolume(layer.role, sliderNumber(next))
+                  }}
+                  onValueCommitted={(next) => {
+                    onVolumeCommit(layer.role, sliderNumber(next))
+                  }}
+                >
+                  <Slider.Control
+                    className="py-1"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <Slider.Track>
+                      <Slider.Indicator />
+                      <Slider.Thumb aria-label="Volume" className="size-3" />
+                    </Slider.Track>
+                  </Slider.Control>
+                </Slider.Root>
                 <Toggle
                   pressed={layer.muted}
                   aria-label="Mute"

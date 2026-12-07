@@ -1,12 +1,13 @@
-import type {
-  AspectId,
-  EffectId,
-  FitMode,
-  InstrumentId,
-  Layer,
-  Project,
-  Role,
-  SongKey,
+import {
+  DEFAULT_LAYER_VOLUME,
+  type AspectId,
+  type EffectId,
+  type FitMode,
+  type InstrumentId,
+  type Layer,
+  type Project,
+  type Role,
+  type SongKey,
 } from './types'
 
 export const ROLES = [
@@ -383,6 +384,7 @@ export function createEmptyLayer(role: Role): Layer {
     params: defaultParams(effect),
     muted: false,
     soloed: false,
+    volume: DEFAULT_LAYER_VOLUME,
     analysis: null,
     notes: [],
   }

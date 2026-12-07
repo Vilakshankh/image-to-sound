@@ -6,10 +6,12 @@ import {
   filledCount,
   filledRoles,
   isLayerFilled,
+  layerVolume,
   type Role,
 } from '../../types'
 import { exportMix } from '../../engine/audio/export-mix'
 import { songDurationSeconds } from '../../lib/time'
+import { aspectRatioValue } from '../input/framing'
 import { ImageViewer } from './ImageViewer'
 import { LayerSettings } from './LayerSettings'
 import { Timeline } from './Timeline'
@@ -102,6 +104,7 @@ export function DawScreen() {
       const tag = target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (target?.isContentEditable) return
+      if (target?.closest('[role="slider"]')) return
       event.preventDefault()
       togglePlay()
     }
@@ -182,6 +185,7 @@ export function DawScreen() {
                     notes: layer.notes,
                     muted: layer.muted,
                     soloed: layer.soloed,
+                    volume: layerVolume(layer),
                   })),
                 })
               } catch (error) {
@@ -201,6 +205,15 @@ export function DawScreen() {
           layer={layer}
           imageUrl={imageUrl}
           fit={project.fit}
+          aspect={aspectRatioValue(
+            project.aspect,
+            tracks[0]?.analysis
+              ? {
+                  width: tracks[0].analysis.width,
+                  height: tracks[0].analysis.height,
+                }
+              : undefined,
+          )}
           effectEnabled={layer.effectEnabled}
           effectId={layer.effect}
           params={previewParams}
@@ -287,6 +300,12 @@ export function DawScreen() {
         }}
         onSolo={(role, soloed) => {
           void store().setSoloed(role, soloed)
+        }}
+        onVolume={(role, volume) => {
+          void store().setVolume(role, volume, { persist: false })
+        }}
+        onVolumeCommit={(role, volume) => {
+          void store().setVolume(role, volume)
         }}
         onBpm={(bpm) => {
           void store().setBpm(bpm)

@@ -10,6 +10,7 @@ export function renderPreview(
   bitmap: ImageBitmap,
   fit: FitMode,
   effect: { id: EffectId; params: Record<string, number> } | null,
+  aspect?: number,
 ): void {
   const displayW = Math.max(1, canvas.clientWidth)
   const displayH = Math.max(1, canvas.clientHeight)
@@ -22,8 +23,10 @@ export function renderPreview(
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, displayW, displayH)
 
+  const ratio =
+    aspect && aspect > 0 ? aspect : displayW / Math.max(1, displayH)
   const workW = Math.min(MAX_PREVIEW_WIDTH, displayW)
-  const workH = Math.max(1, Math.round(workW * (displayH / displayW)))
+  const workH = Math.max(1, Math.round(workW / Math.max(0.25, ratio)))
   const framed = frameBitmap(bitmap, workW, workH, fit)
   const pixels = effect ? applyEffect(effect.id, framed, effect.params) : framed
   const { canvas: off, ctx: offCtx } = drawingContext(workW, workH)

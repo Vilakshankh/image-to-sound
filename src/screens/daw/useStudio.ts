@@ -3,7 +3,7 @@ import {
   createStudio,
   type Studio,
 } from '../../engine/audio/transport'
-import type { Layer } from '../../types'
+import { layerVolume, type Layer } from '../../types'
 
 export function useStudio(
   tracks: Layer[],
@@ -50,6 +50,7 @@ export function useStudio(
               layer.instrument,
               layer.muted ? '1' : '0',
               layer.soloed ? '1' : '0',
+              String(layerVolume(layer)),
               JSON.stringify(layer.notes),
             ].join(':'),
         )
@@ -65,6 +66,7 @@ export function useStudio(
         notes: layer.notes,
         muted: layer.muted,
         soloed: layer.soloed,
+        volume: layerVolume(layer),
       })),
     )
   }, [audioKey, tracks])

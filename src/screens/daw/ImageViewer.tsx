@@ -1,15 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { bitmapFromUrl } from '../../engine/bitmap'
 import { renderPreview } from '../../engine/effects/preview'
 import type { EffectId, FitMode, Layer } from '../../types'
 import { ROLE_LABELS } from '../../mappings'
+import { containAspect } from '../input/framing'
 import { Playhead } from './Playhead'
 
 export function ImageViewer({
   layer,
   imageUrl,
   fit,
+  aspect,
   effectEnabled,
   effectId,
   params,
@@ -21,6 +23,7 @@ export function ImageViewer({
   layer: Layer
   imageUrl?: string
   fit: FitMode
+  aspect: number
   effectEnabled: boolean
   effectId: EffectId
   params: Record<string, number>
@@ -30,11 +33,25 @@ export function ImageViewer({
   onEffectEnabled: (enabled: boolean) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef(0)
+  const [frame, setFrame] = useState({ width: 0, height: 0 })
+
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const update = () => {
+      setFrame(containAspect(box.clientWidth, box.clientHeight, aspect))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [aspect])
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !imageUrl || !layer.imageId) return
+    if (!canvas || !imageUrl || !layer.imageId || frame.width <= 0) return
     let cancelled = false
     const draw = async () => {
       const bitmap = await bitmapFromUrl(layer.imageId!, imageUrl)
@@ -44,6 +61,7 @@ export function ImageViewer({
         bitmap,
         fit,
         effectEnabled ? { id: effectId, params } : null,
+        aspect,
       )
     }
     const schedule = () => {
@@ -60,7 +78,17 @@ export function ImageViewer({
       cancelAnimationFrame(frameRef.current)
       observer.disconnect()
     }
-  }, [imageUrl, layer.imageId, fit, effectEnabled, effectId, params])
+  }, [
+    imageUrl,
+    layer.imageId,
+    fit,
+    aspect,
+    effectEnabled,
+    effectId,
+    params,
+    frame.width,
+    frame.height,
+  ])
 
   return (
     <section
@@ -97,25 +125,35 @@ export function ImageViewer({
         </div>
       </div>
       <div
-        className="relative mx-3.5 my-3.5 min-h-0 flex-1 overflow-hidden bg-black"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect()
-          if (box.width === 0) return
-          onSeekRatio((event.clientX - box.left) / box.width)
-        }}
+        ref={boxRef}
+        className="relative mx-3.5 my-3.5 flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-raised"
       >
-        {imageUrl ? (
-          <canvas
-            ref={canvasRef}
-            className="block h-full w-full"
-            aria-label="Layer image preview"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted">
-            No image on this layer
-          </div>
-        )}
-        <Playhead ratio={ratio} bar={bar} withTag />
+        <div
+          className="relative overflow-hidden bg-black"
+          data-aspect={aspect}
+          style={{
+            width: frame.width,
+            height: frame.height,
+          }}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            if (box.width === 0) return
+            onSeekRatio((event.clientX - box.left) / box.width)
+          }}
+        >
+          {imageUrl ? (
+            <canvas
+              ref={canvasRef}
+              className="block h-full w-full"
+              aria-label="Layer image preview"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-muted">
+              No image on this layer
+            </div>
+          )}
+          <Playhead ratio={ratio} bar={bar} withTag />
+        </div>
       </div>
       <p className="px-4 pb-3 text-xs text-muted">
         White line: where the song is in this image. It moves with the timeline

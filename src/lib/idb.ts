@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { Project } from '../types'
+import { normalizeProject, type Project } from '../types'
 
 const DB_NAME = 'image-to-sound'
 const DB_VERSION = 1
@@ -35,11 +35,12 @@ function db(): Promise<IDBPDatabase<ImageToSoundDB>> {
 
 export async function listProjects(): Promise<Project[]> {
   const projects = await (await db()).getAll('projects')
-  return projects.sort((a, b) => b.updatedAt - a.updatedAt)
+  return projects.map(normalizeProject).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function getProject(id: string): Promise<Project | undefined> {
-  return (await db()).get('projects', id)
+  const project = await (await db()).get('projects', id)
+  return project ? normalizeProject(project) : undefined
 }
 
 export async function putProject(project: Project): Promise<void> {

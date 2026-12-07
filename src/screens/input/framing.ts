@@ -26,3 +26,15 @@ export function objectFitFor(fit: FitMode): 'cover' | 'contain' | 'fill' {
   if (fit === 'fit') return 'contain'
   return 'fill'
 }
+
+export function containAspect(
+  boxW: number,
+  boxH: number,
+  aspect: number,
+): { width: number; height: number } {
+  if (boxW <= 0 || boxH <= 0 || aspect <= 0) return { width: 0, height: 0 }
+  if (boxW / boxH > aspect) {
+    return { width: boxH * aspect, height: boxH }
+  }
+  return { width: boxW, height: boxW / aspect }
+}

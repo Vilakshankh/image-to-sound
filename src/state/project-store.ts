@@ -44,7 +44,12 @@ import type {
   Role,
   SongKey,
 } from '../types'
-import { filledCount, filledRoles, isLayerFilled } from '../types'
+import {
+  clampLayerVolume,
+  filledCount,
+  filledRoles,
+  isLayerFilled,
+} from '../types'
 
 type ImagePayload = Pick<Layer, 'imageId' | 'fileName' | 'analysis' | 'notes'>
 
@@ -83,6 +88,11 @@ export type ProjectStore = {
   setEffectEnabled: (role: Role, enabled: boolean) => Promise<void>
   setMuted: (role: Role, muted: boolean) => Promise<void>
   setSoloed: (role: Role, soloed: boolean) => Promise<void>
+  setVolume: (
+    role: Role,
+    volume: number,
+    options?: { persist?: boolean },
+  ) => Promise<void>
   setLayerAnalysis: (
     role: Role,
     analysis: ImageAnalysis | null,
@@ -425,6 +435,25 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     setSoloed: async (role, soloed) => {
       await commit((project) => {
         project.layers[role].soloed = soloed
+      })
+    },
+
+    setVolume: async (role, volume, options) => {
+      const clamped = clampLayerVolume(volume)
+      if (options?.persist === false) {
+        const current = get().current
+        if (!current) return
+        if (current.layers[role].volume === clamped) return
+        const next = structuredClone(current)
+        next.layers[role].volume = clamped
+        set({
+          current: next,
+          projects: upsertProject(get().projects, next),
+        })
+        return
+      }
+      await commit((project) => {
+        project.layers[role].volume = clamped
       })
     },
 
