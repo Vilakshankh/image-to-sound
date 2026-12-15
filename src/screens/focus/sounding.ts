@@ -5,19 +5,7 @@ export function secondsToBeats(seconds: number, bpm: number): number {
   return seconds * (bpm / 60)
 }
 
-export function isSounding(
-  note: NoteEvent,
-  beats: number,
-  minDurationBeats = 0.2,
-): boolean {
-  const duration = Math.max(note.durationBeats, minDurationBeats)
+export function isSounding(note: NoteEvent, beats: number): boolean {
+  const duration = Math.max(note.durationBeats, 1e-4)
   return beats >= note.beats && beats < note.beats + duration
-}
-
-export function soundingMidis(notes: NoteEvent[], beats: number): number[] {
-  const midis = new Set<number>()
-  for (const note of notes) {
-    if (isSounding(note, beats)) midis.add(note.midi)
-  }
-  return [...midis]
 }

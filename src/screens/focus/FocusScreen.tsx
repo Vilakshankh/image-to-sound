@@ -1,58 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/button'
 import { Playhead } from '../daw/Playhead'
-import { useRemapNotes } from '../daw/useRemapNotes'
-import { useStudio } from '../daw/useStudio'
 import { aspectRatioValue, containAspect } from '../input/framing'
-import { songDurationSeconds } from '../../lib/time'
-import { useProjectStore } from '../../state/project-store'
-import { hasMelody } from '../../types'
+import type { ProjectSession } from '../play/useProjectSession'
+import { FocusToggle } from '../play/FocusToggle'
 import { FocusImage } from './FocusImage'
-import { PIANO_HEIGHT, Piano } from './Piano'
-import { secondsToBeats, soundingMidis } from './sounding'
+import { GRAPH_HEIGHT, MelodyGraph } from './MelodyGraph'
+import { secondsToBeats } from './sounding'
 
-export function FocusScreen() {
-  const { id } = useParams()
+export function FocusScreen({
+  session,
+  onFocusModeChange,
+}: {
+  session: ProjectSession
+  onFocusModeChange: (on: boolean) => void
+}) {
   const navigate = useNavigate()
-  const current = useProjectStore((state) => state.current)
-  const status = useProjectStore((state) => state.status)
-  const error = useProjectStore((state) => state.error)
-  const imageUrls = useProjectStore((state) => state.imageUrls)
-  const { remapAll } = useRemapNotes()
   const hostRef = useRef<HTMLDivElement>(null)
   const [host, setHost] = useState({ width: 0, height: 0 })
-
-  useEffect(() => {
-    if (!id) return
-    void (async () => {
-      const store = useProjectStore.getState()
-      const project = await store.loadProject(id)
-      if (!project) {
-        navigate('/', { replace: true })
-        return
-      }
-      if (!hasMelody(project)) {
-        navigate(`/projects/${id}/layers`, { replace: true })
-        return
-      }
-      store.selectRole('melody')
-      void store.analyzeMissing()
-    })()
-  }, [id, navigate])
-
-  const layer = current?.layers.melody ?? null
-  const tracks = useMemo(
-    () => (layer && layer.imageId ? [layer] : []),
-    [layer],
-  )
-  const duration = current ? songDurationSeconds(current.bars, current.bpm) : 0
-  const studio = useStudio(
-    tracks,
-    current?.bpm ?? 96,
-    current?.bars ?? 16,
-    duration,
-  )
+  const { current, layer, imageUrl, studio, duration, id } = session
   const aspect = current
     ? aspectRatioValue(
         current.aspect,
@@ -60,27 +27,7 @@ export function FocusScreen() {
           ? { width: layer.analysis.width, height: layer.analysis.height }
           : undefined,
       )
-    : 16 / 9
-  const imageUrl = layer?.imageId ? imageUrls[layer.imageId] : undefined
-  const mapKey = current
-    ? [
-        current.id,
-        current.bars,
-        current.fit,
-        current.aspect,
-        current.key.tonic,
-        current.key.mode,
-        layer?.imageId ?? '',
-        layer?.analysis ? '1' : '0',
-        layer?.instrument ?? '',
-        layer?.effect ?? '',
-      ].join(':')
-    : ''
-
-  useEffect(() => {
-    if (!mapKey) return
-    void remapAll()
-  }, [mapKey, remapAll])
+    : session.aspect
 
   useEffect(() => {
     const box = hostRef.current
@@ -97,7 +44,7 @@ export function FocusScreen() {
   const stage = useMemo(() => {
     const image = containAspect(
       host.width,
-      Math.max(0, host.height - PIANO_HEIGHT),
+      Math.max(0, host.height - GRAPH_HEIGHT),
       aspect,
     )
     if (image.width <= 0 || image.height <= 0) {
@@ -105,12 +52,11 @@ export function FocusScreen() {
     }
     return {
       width: image.width,
-      height: image.height + PIANO_HEIGHT,
+      height: image.height + GRAPH_HEIGHT,
       imageHeight: image.height,
     }
   }, [host.width, host.height, aspect])
 
-  const togglePlay = studio.toggle
   const stop = studio.stop
   const leave = useCallback(() => {
     if (!id) return
@@ -118,42 +64,9 @@ export function FocusScreen() {
     navigate(`/projects/${id}/layers`)
   }, [id, navigate, stop])
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      const tag = target?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (target?.isContentEditable) return
-      if (event.code === 'Space') {
-        event.preventDefault()
-        togglePlay()
-        return
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        leave()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [togglePlay, leave])
-
-  if (!id) {
-    return (
-      <div className="min-h-dvh bg-black px-6 py-10 text-ink">Missing project.</div>
-    )
-  }
-
-  if (!current || current.id !== id || !layer?.imageId) {
-    return (
-      <div className="min-h-dvh bg-black px-6 py-10 text-muted">
-        {status === 'ready' && error ? error : 'Loading focus…'}
-      </div>
-    )
-  }
+  if (!current || !layer) return null
 
   const beats = secondsToBeats(studio.seconds, current.bpm)
-  const lit = soundingMidis(layer.notes, beats)
 
   return (
     <div
@@ -172,23 +85,26 @@ export function FocusScreen() {
         >
           ✕
         </Button>
-        <Button
-          variant="solid"
-          className="pointer-events-auto size-10 px-0"
-          aria-label={studio.playing ? 'Pause' : 'Play'}
-          onClick={togglePlay}
-        >
-          {studio.playing ? (
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <rect x="1" y="0" width="4" height="12" fill="currentColor" />
-              <rect x="7" y="0" width="4" height="12" fill="currentColor" />
-            </svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M3 1l10 6-10 6z" fill="currentColor" />
-            </svg>
-          )}
-        </Button>
+        <div className="pointer-events-auto flex items-center gap-2">
+          <FocusToggle on={true} onChange={onFocusModeChange} />
+          <Button
+            variant="solid"
+            className="size-10 px-0"
+            aria-label={studio.playing ? 'Pause' : 'Play'}
+            onClick={studio.toggle}
+          >
+            {studio.playing ? (
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="1" y="0" width="4" height="12" fill="currentColor" />
+                <rect x="7" y="0" width="4" height="12" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M3 1l10 6-10 6z" fill="currentColor" />
+              </svg>
+            )}
+          </Button>
+        </div>
       </div>
 
       <div ref={hostRef} className="flex min-h-0 flex-1 items-center justify-center p-6">
@@ -211,10 +127,10 @@ export function FocusScreen() {
               width={stage.width}
               height={stage.imageHeight}
             />
-            <Piano
+            <MelodyGraph
               notes={layer.notes}
               bars={current.bars}
-              lit={lit}
+              beats={beats}
               width={stage.width}
             />
             <Playhead ratio={studio.ratio} bar={studio.bar} />
