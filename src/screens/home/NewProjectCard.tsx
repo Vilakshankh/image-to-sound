@@ -18,7 +18,7 @@ export function NewProjectCard({
       <SineIcon className="text-muted" />
       <strong className="text-base font-semibold">New project</strong>
       <span className="text-[13px] text-muted">
-        Add images for each song layer and hear them play.
+        Add an image and hear a melody.
       </span>
     </button>
   )

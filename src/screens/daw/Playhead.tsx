@@ -14,6 +14,7 @@ export function Playhead({
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       <div
+        data-playhead=""
         className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white"
         style={{ left: `${pct}%` }}
       />

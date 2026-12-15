@@ -3,7 +3,7 @@ import { bitmapFromUrl } from '../../engine/bitmap'
 import { mapBitmapToNotes } from '../../engine/mapping/map'
 import { aspectRatioValue } from '../input/framing'
 import { useProjectStore } from '../../state/project-store'
-import { filledRoles, type Role } from '../../types'
+import { PLAYBACK_ROLES, type Role } from '../../types'
 
 export function useRemapNotes() {
   const gen = useRef(0)
@@ -19,12 +19,11 @@ export function useRemapNotes() {
     if (!url) return
     const bitmap = await bitmapFromUrl(layer.imageId, url)
     if (token !== gen.current) return
-    const first = filledRoles(project)[0]
-    const firstLayer = first ? project.layers[first] : null
+    const melody = project.layers.melody
     const aspect = aspectRatioValue(
       project.aspect,
-      firstLayer?.analysis
-        ? { width: firstLayer.analysis.width, height: firstLayer.analysis.height }
+      melody.analysis
+        ? { width: melody.analysis.width, height: melody.analysis.height }
         : undefined,
     )
     const notes = mapBitmapToNotes({
@@ -50,7 +49,7 @@ export function useRemapNotes() {
     gen.current += 1
     const project = useProjectStore.getState().current
     if (!project) return
-    for (const role of filledRoles(project)) {
+    for (const role of PLAYBACK_ROLES) {
       await remapRole(role)
     }
   }, [remapRole])

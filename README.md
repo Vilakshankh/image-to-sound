@@ -21,14 +21,15 @@ npm run build
 | Path | Screen (placeholder in this scaffold) |
 | --- | --- |
 | `/` | Home |
-| `/projects/:id/layers` | Input |
-| `/projects/:id` | DAW |
+| `/projects/:id/layers` | Input (melody image) |
+| `/projects/:id` | Play (Focus on; `?focus=off` for editor) |
+| `/projects/:id/studio` | Redirects to editor (`?focus=off`) |
 
 ## Stack
 
 Vite, React, TypeScript, `@base-ui/react` (unstyled), Tailwind CSS v4 (`@tailwindcss/vite`, CSS-first `@theme`, no `tailwind.config.js`), Motion, react-router, Tone.js, zustand, idb.
 
-Tone.js, zustand, and idb are installed for later tasks and unused here.
+Melody-only playback. Focus toggle is on the play screen (on = picture + keys; off = editor chrome).
 
 ## Palette
 

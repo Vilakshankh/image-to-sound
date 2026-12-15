@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 const links = [
   { to: '/', label: 'Home /' },
-  { to: '/projects/demo', label: 'DAW /projects/:id' },
+  { to: '/projects/demo', label: 'Focus /projects/:id' },
   { to: '/projects/demo/layers', label: 'Input /projects/:id/layers' },
 ] as const
 

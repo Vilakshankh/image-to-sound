@@ -1,31 +1,33 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '../../components/ui/button'
 import { useProjectStore } from '../../state/project-store'
-import {
-  filledCount,
-  filledRoles,
-  isLayerFilled,
-  layerVolume,
-  type Role,
-} from '../../types'
+import { layerVolume, type Role } from '../../types'
 import { exportMix } from '../../engine/audio/export-mix'
-import { songDurationSeconds } from '../../lib/time'
-import { aspectRatioValue } from '../input/framing'
+import { FocusToggle } from '../play/FocusToggle'
+import type { ProjectSession } from '../play/useProjectSession'
 import { ImageViewer } from './ImageViewer'
 import { LayerSettings } from './LayerSettings'
 import { Timeline } from './Timeline'
-import { useRemapNotes } from './useRemapNotes'
-import { useStudio } from './useStudio'
 
-export function DawScreen() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const current = useProjectStore((state) => state.current)
-  const status = useProjectStore((state) => state.status)
-  const error = useProjectStore((state) => state.error)
-  const selectedRole = useProjectStore((state) => state.selectedRole)
-  const imageUrls = useProjectStore((state) => state.imageUrls)
+export function DawScreen({
+  session,
+  onFocusModeChange,
+}: {
+  session: ProjectSession
+  onFocusModeChange: (on: boolean) => void
+}) {
+  const {
+    current,
+    layer,
+    tracks,
+    imageUrl,
+    imageUrls,
+    duration,
+    studio,
+    aspect,
+    remapRole,
+  } = session
   const [metronome, setMetronome] = useState(false)
   const [draftParams, setDraftParams] = useState<{
     role: Role
@@ -36,95 +38,8 @@ export function DawScreen() {
     name: string
   } | null>(null)
   const [exporting, setExporting] = useState(false)
-  const { remapRole, remapAll } = useRemapNotes()
 
-  useEffect(() => {
-    if (!id) return
-    void (async () => {
-      const store = useProjectStore.getState()
-      const project = await store.loadProject(id)
-      if (!project) {
-        navigate('/', { replace: true })
-        return
-      }
-      if (filledCount(project) === 0) {
-        navigate(`/projects/${id}/layers`, { replace: true })
-        return
-      }
-      void store.analyzeMissing()
-    })()
-  }, [id, navigate])
-
-  const tracks = useMemo(
-    () => (current ? filledRoles(current).map((role) => current.layers[role]) : []),
-    [current],
-  )
-  const duration = current ? songDurationSeconds(current.bars, current.bpm) : 0
-  const studio = useStudio(
-    tracks,
-    current?.bpm ?? 96,
-    current?.bars ?? 16,
-    duration,
-  )
-  const activeRole =
-    selectedRole && current && isLayerFilled(current.layers[selectedRole])
-      ? selectedRole
-      : (tracks[0]?.role ?? null)
-  const layer = activeRole && current ? current.layers[activeRole] : null
-  const imageUrl = layer?.imageId ? imageUrls[layer.imageId] : undefined
-  const mapKey = current
-    ? [
-        current.id,
-        current.bars,
-        current.fit,
-        current.aspect,
-        current.key.tonic,
-        current.key.mode,
-        filledRoles(current)
-          .map((role) =>
-            [
-              current.layers[role].imageId,
-              current.layers[role].analysis ? '1' : '0',
-            ].join(),
-          )
-          .join('|'),
-      ].join(':')
-    : ''
-
-  useEffect(() => {
-    if (!mapKey) return
-    void remapAll()
-  }, [mapKey, remapAll])
-
-  const togglePlay = studio.toggle
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') return
-      const target = event.target as HTMLElement | null
-      const tag = target?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (target?.isContentEditable) return
-      if (target?.closest('[role="slider"]')) return
-      event.preventDefault()
-      togglePlay()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [togglePlay])
-
-  if (!id) {
-    return (
-      <div className="min-h-dvh bg-page px-6 py-10 text-ink">Missing project.</div>
-    )
-  }
-
-  if (!current || current.id !== id || !layer) {
-    return (
-      <div className="min-h-dvh bg-page px-6 py-10 text-muted">
-        {status === 'ready' && error ? error : 'Loading studio…'}
-      </div>
-    )
-  }
+  if (!current || !layer) return null
 
   const project = current
   const store = () => useProjectStore.getState()
@@ -136,16 +51,17 @@ export function DawScreen() {
     draftParams && draftParams.role === layer.role
       ? draftParams.params
       : layer.params
+  const activeRole = layer.role
 
   return (
-    <div className="flex min-h-dvh flex-col bg-page text-ink">
+    <div className="flex min-h-dvh flex-col bg-page text-ink" data-screen="studio">
       <header className="flex h-[52px] flex-wrap items-center justify-between gap-3 border-b border-line px-5">
         <div className="flex items-center gap-4">
           <Link
             to={`/projects/${project.id}/layers`}
             className="text-[13px] text-ink no-underline hover:underline"
           >
-            ← Song layers
+            ← Melody
           </Link>
           <input
             aria-label="Song title"
@@ -163,41 +79,44 @@ export function DawScreen() {
             }}
           />
         </div>
-        <Button
-          variant="outline"
-          type="button"
-          disabled={exporting || tracks.length === 0}
-          aria-busy={exporting}
-          data-export={exporting ? 'busy' : 'idle'}
-          onClick={() => {
-            void (async () => {
-              if (exporting) return
-              setExporting(true)
-              studio.stop()
-              try {
-                await exportMix({
-                  name: project.name,
-                  bpm: project.bpm,
-                  bars: project.bars,
-                  layers: tracks.map((layer) => ({
-                    role: layer.role,
-                    instrument: layer.instrument,
-                    notes: layer.notes,
-                    muted: layer.muted,
-                    soloed: layer.soloed,
-                    volume: layerVolume(layer),
-                  })),
-                })
-              } catch (error) {
-                console.error('export failed', error)
-              } finally {
-                setExporting(false)
-              }
-            })()
-          }}
-        >
-          {exporting ? 'Exporting…' : 'Export'}
-        </Button>
+        <div className="flex items-center gap-2">
+          <FocusToggle on={false} onChange={onFocusModeChange} />
+          <Button
+            variant="outline"
+            type="button"
+            disabled={exporting || tracks.length === 0}
+            aria-busy={exporting}
+            data-export={exporting ? 'busy' : 'idle'}
+            onClick={() => {
+              void (async () => {
+                if (exporting) return
+                setExporting(true)
+                studio.stop()
+                try {
+                  await exportMix({
+                    name: project.name,
+                    bpm: project.bpm,
+                    bars: project.bars,
+                    layers: tracks.map((track) => ({
+                      role: track.role,
+                      instrument: track.instrument,
+                      notes: track.notes,
+                      muted: track.muted,
+                      soloed: track.soloed,
+                      volume: layerVolume(track),
+                    })),
+                  })
+                } catch (error) {
+                  console.error('export failed', error)
+                } finally {
+                  setExporting(false)
+                }
+              })()
+            }}
+          >
+            {exporting ? 'Exporting…' : 'Export'}
+          </Button>
+        </div>
       </header>
 
       <div className="flex flex-wrap gap-3 px-3 pt-3">
@@ -205,15 +124,7 @@ export function DawScreen() {
           layer={layer}
           imageUrl={imageUrl}
           fit={project.fit}
-          aspect={aspectRatioValue(
-            project.aspect,
-            tracks[0]?.analysis
-              ? {
-                  width: tracks[0].analysis.width,
-                  height: tracks[0].analysis.height,
-                }
-              : undefined,
-          )}
+          aspect={aspect}
           effectEnabled={layer.effectEnabled}
           effectId={layer.effect}
           params={previewParams}
@@ -269,12 +180,6 @@ export function DawScreen() {
             void store()
               .resetToRecommended(layer.role)
               .then(() => remapRole(layer.role))
-          }}
-          onChangeRole={(to) => {
-            setDraftParams(null)
-            void store()
-              .changeRole(layer.role, to)
-              .then(() => remapAll())
           }}
         />
       </div>
