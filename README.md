@@ -21,8 +21,9 @@ npm run build
 | Path | Screen (placeholder in this scaffold) |
 | --- | --- |
 | `/` | Home |
-| `/projects/:id/layers` | Input |
-| `/projects/:id` | DAW |
+| `/projects/:id/layers` | Input (melody image) |
+| `/projects/:id` | Focus |
+| `/projects/:id/studio` | DAW (melody only) |
 
 ## Stack
 

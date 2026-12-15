@@ -49,6 +49,7 @@ import {
   filledCount,
   filledRoles,
   isLayerFilled,
+  PLAYBACK_ROLES,
 } from '../types'
 
 type ImagePayload = Pick<Layer, 'imageId' | 'fileName' | 'analysis' | 'notes'>
@@ -494,7 +495,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     analyzeMissing: async () => {
       const project = get().current
       if (!project) return
-      for (const role of ROLES) {
+      for (const role of PLAYBACK_ROLES) {
         const layer = project.layers[role]
         if (layer.imageId && !layer.analysis) {
           await get().analyzeLayer(role)

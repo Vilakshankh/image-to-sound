@@ -125,3 +125,16 @@ export function filledRoles(project: Project): Role[] {
 export function filledCount(project: Project): number {
   return filledRoles(project).length
 }
+
+/** V1 playback is melody from one image. Other roles stay in the document for later. */
+export const PLAYBACK_ROLES: Role[] = ['melody']
+
+export function hasMelody(project: Project): boolean {
+  return isLayerFilled(project.layers.melody)
+}
+
+export function playbackLayers(project: Project): Layer[] {
+  return PLAYBACK_ROLES.filter((role) => isLayerFilled(project.layers[role])).map(
+    (role) => project.layers[role],
+  )
+}

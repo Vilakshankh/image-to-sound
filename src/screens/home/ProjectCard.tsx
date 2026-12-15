@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { formatClock, formatEdited, songDurationSeconds } from '../../lib/time'
-import { ROLE_LABELS, ROLES } from '../../mappings'
-import { filledCount } from '../../types'
+import { ROLE_LABELS } from '../../mappings'
+import { hasMelody } from '../../types'
 import type { Project } from '../../types'
 
 type Slide = {
-  role: (typeof ROLES)[number]
+  role: 'melody'
   url: string | undefined
 }
 
@@ -21,15 +21,13 @@ export function ProjectCard({
   const scroller = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
 
-  const slides: Slide[] = ROLES.flatMap((role) => {
-    const imageId = project.layers[role].imageId
-    if (!imageId) return []
-    return [{ role, url: imageUrls[imageId] }]
-  })
+  const melodyId = project.layers.melody.imageId
+  const slides: Slide[] = melodyId
+    ? [{ role: 'melody', url: imageUrls[melodyId] }]
+    : []
 
-  const layers = filledCount(project)
   const duration = formatClock(songDurationSeconds(project.bars, project.bpm))
-  const dawPath = `/projects/${project.id}`
+  const focusPath = `/projects/${project.id}`
 
   function goTo(next: number) {
     const el = scroller.current
@@ -39,8 +37,8 @@ export function ProjectCard({
     setIndex(clamped)
   }
 
-  function openDaw() {
-    void navigate(dawPath)
+  function openProject() {
+    void navigate(hasMelody(project) ? focusPath : `${focusPath}/layers`)
   }
 
   return (
@@ -59,7 +57,7 @@ export function ProjectCard({
           {slides.length === 0 ? (
             <button
               type="button"
-              onClick={openDaw}
+              onClick={openProject}
               className="flex aspect-video min-w-full shrink-0 snap-start items-center justify-center bg-raised text-sm text-muted"
             >
               No images yet
@@ -69,7 +67,7 @@ export function ProjectCard({
               <button
                 key={slide.role}
                 type="button"
-                onClick={openDaw}
+                onClick={openProject}
                 className="relative aspect-video min-w-full shrink-0 snap-start bg-raised"
               >
                 {slide.url ? (
@@ -124,13 +122,13 @@ export function ProjectCard({
         ) : null}
       </div>
       <Link
-        to={dawPath}
+        to={hasMelody(project) ? focusPath : `${focusPath}/layers`}
         className="flex items-baseline justify-between gap-2 px-3.5 py-3.5 text-ink no-underline"
       >
         <span>
           <strong className="block text-[15px] font-semibold">{project.name}</strong>
           <span className="text-xs text-muted">
-            {layers} {layers === 1 ? 'layer' : 'layers'} · {duration}
+            {hasMelody(project) ? 'Melody' : 'No image'} · {duration}
           </span>
         </span>
         <span className="shrink-0 text-xs text-muted whitespace-nowrap">

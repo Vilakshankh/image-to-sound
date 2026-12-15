@@ -3,10 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '../../components/ui/button'
 import { useProjectStore } from '../../state/project-store'
 import {
-  filledCount,
-  filledRoles,
-  isLayerFilled,
+  hasMelody,
   layerVolume,
+  playbackLayers,
   type Role,
 } from '../../types'
 import { exportMix } from '../../engine/audio/export-mix'
@@ -24,7 +23,6 @@ export function DawScreen() {
   const current = useProjectStore((state) => state.current)
   const status = useProjectStore((state) => state.status)
   const error = useProjectStore((state) => state.error)
-  const selectedRole = useProjectStore((state) => state.selectedRole)
   const imageUrls = useProjectStore((state) => state.imageUrls)
   const [metronome, setMetronome] = useState(false)
   const [draftParams, setDraftParams] = useState<{
@@ -47,7 +45,7 @@ export function DawScreen() {
         navigate('/', { replace: true })
         return
       }
-      if (filledCount(project) === 0) {
+      if (!hasMelody(project)) {
         navigate(`/projects/${id}/layers`, { replace: true })
         return
       }
@@ -56,7 +54,7 @@ export function DawScreen() {
   }, [id, navigate])
 
   const tracks = useMemo(
-    () => (current ? filledRoles(current).map((role) => current.layers[role]) : []),
+    () => (current ? playbackLayers(current) : []),
     [current],
   )
   const duration = current ? songDurationSeconds(current.bars, current.bpm) : 0
@@ -66,11 +64,8 @@ export function DawScreen() {
     current?.bars ?? 16,
     duration,
   )
-  const activeRole =
-    selectedRole && current && isLayerFilled(current.layers[selectedRole])
-      ? selectedRole
-      : (tracks[0]?.role ?? null)
-  const layer = activeRole && current ? current.layers[activeRole] : null
+  const layer = current && hasMelody(current) ? current.layers.melody : null
+  const activeRole = layer?.role ?? null
   const imageUrl = layer?.imageId ? imageUrls[layer.imageId] : undefined
   const mapKey = current
     ? [
@@ -80,14 +75,8 @@ export function DawScreen() {
         current.aspect,
         current.key.tonic,
         current.key.mode,
-        filledRoles(current)
-          .map((role) =>
-            [
-              current.layers[role].imageId,
-              current.layers[role].analysis ? '1' : '0',
-            ].join(),
-          )
-          .join('|'),
+        current.layers.melody.imageId,
+        current.layers.melody.analysis ? '1' : '0',
       ].join(':')
     : ''
 
@@ -145,7 +134,7 @@ export function DawScreen() {
             to={`/projects/${project.id}/layers`}
             className="text-[13px] text-ink no-underline hover:underline"
           >
-            ← Song layers
+            ← Melody
           </Link>
           <input
             aria-label="Song title"
@@ -269,12 +258,6 @@ export function DawScreen() {
             void store()
               .resetToRecommended(layer.role)
               .then(() => remapRole(layer.role))
-          }}
-          onChangeRole={(to) => {
-            setDraftParams(null)
-            void store()
-              .changeRole(layer.role, to)
-              .then(() => remapAll())
           }}
         />
       </div>

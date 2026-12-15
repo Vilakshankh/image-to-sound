@@ -1,6 +1,5 @@
 import { WhyBubble } from '../../components/WhyBubble'
 import { Button } from '../../components/ui/button'
-import { Menu } from '../../components/ui/menu'
 import { Select } from '../../components/ui/select'
 import { Slider } from '../../components/ui/slider'
 import {
@@ -8,10 +7,9 @@ import {
   instrumentsForRole,
   recommendedWhy,
   ROLE_LABELS,
-  ROLES,
   instrumentById,
 } from '../../mappings'
-import type { EffectId, InstrumentId, Layer, Role } from '../../types'
+import type { EffectId, InstrumentId, Layer } from '../../types'
 
 const EFFECT_LIST = Object.values(EFFECTS)
 
@@ -29,7 +27,6 @@ export function LayerSettings({
   onParamPreview,
   onParamCommit,
   onReset,
-  onChangeRole,
 }: {
   layer: Layer
   imageUrl?: string
@@ -39,7 +36,6 @@ export function LayerSettings({
   onParamPreview: (key: string, value: number) => void
   onParamCommit: (key: string, value: number) => void
   onReset: () => void
-  onChangeRole: (to: Role) => void
 }) {
   const instruments = instrumentsForRole(layer.role)
   const instrumentItems = instruments.map((item) => ({
@@ -71,26 +67,6 @@ export function LayerSettings({
             {ROLE_LABELS[layer.role]}
           </strong>
         </div>
-        <Menu.Root>
-          <Menu.Trigger className="h-8 border-0 bg-transparent px-2 text-[13px] text-ink underline-offset-2 hover:underline">
-            Change role
-          </Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner align="end">
-              <Menu.Popup>
-                {ROLES.map((role) => (
-                  <Menu.Item
-                    key={role}
-                    disabled={role === layer.role}
-                    onClick={() => onChangeRole(role)}
-                  >
-                    {ROLE_LABELS[role]}
-                  </Menu.Item>
-                ))}
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
       </div>
 
       <label className="flex flex-col gap-1 text-xs text-muted">
